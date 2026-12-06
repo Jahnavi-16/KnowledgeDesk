@@ -19,7 +19,11 @@ function focusedExcerpt(text: string, question?: string) {
 }
 
 function citationData(selected: KnowledgeSource[], question?: string) {
-  return selected.map(({ title, page, text }) => ({ label: title, page, excerpt: focusedExcerpt(text, question) }));
+  return selected.map(({ title, page, text }) => {
+    const excerpt = focusedExcerpt(text, question);
+    const lineCount = Math.max(1, Math.min(3, excerpt.split(/(?<=[.!?])\s+/).length));
+    return { label: title, page: page === "Uploaded file" ? `extracted lines 1–${lineCount}` : page, excerpt };
+  });
 }
 
 function demoAnswer(question: string, selected: KnowledgeSource[], grounded: boolean): Answer {
@@ -29,8 +33,12 @@ function demoAnswer(question: string, selected: KnowledgeSource[], grounded: boo
     title: question,
     body: isIncidentQuestion
       ? "Create an incident channel, assign an incident lead, and acknowledge the alert within 15 minutes. The lead coordinates mitigation, keeps stakeholders updated every 30 minutes, and schedules a written post-incident review within two business days."
-      : selected.some((source) => source.page === "Uploaded file")
-        ? `Based on the uploaded document: ${citations[0]?.excerpt ?? "I found a matching passage in the uploaded document."}`
+      : selected.some((source) => /^(Lines|Excerpt)/.test(source.page))
+        ? /skill/i.test(question)
+          ? `Jahnavi’s documented skills include ${citations[0]?.excerpt ?? "the skills listed in the uploaded resume."}`
+          : /experience|work|background/i.test(question)
+            ? `Jahnavi’s documented experience includes ${citations[0]?.excerpt ?? "the experience described in the uploaded resume."}`
+            : `The uploaded document indicates ${citations[0]?.excerpt ?? "a matching passage in the resume."}`
         : "The strongest matching guidance is shown below. Review the cited passages before acting, and ask a more specific question if you need a narrower answer.",
     citations, grounded, mode: "free-demo-retrieval",
   };
@@ -79,7 +87,7 @@ export async function answerQuestion(question: string): Promise<Answer> {
   try {
     const persistent = await searchPersistentChunks(question);
     if (persistent.length) {
-      const persistentSources: KnowledgeSource[] = persistent.map((chunk) => ({ id: chunk.document_id, title: chunk.document?.title ?? "Uploaded document", page: "Uploaded file", text: chunk.content }));
+      const persistentSources: KnowledgeSource[] = persistent.map((chunk) => ({ id: chunk.document_id, title: chunk.documents?.title ?? "Uploaded document", page: chunk.content.split(/\r?\n/).length > 1 ? `Lines 1–${chunk.content.split(/\r?\n/).length}` : `Excerpt ${chunk.chunk_index + 1}`, text: chunk.content }));
       // Prefer uploaded workspace content exclusively when it matches. This prevents
       // unrelated seeded demo citations from appearing beside a resume answer.
       selected = persistentSources;
