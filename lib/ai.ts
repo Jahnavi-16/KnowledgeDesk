@@ -59,6 +59,12 @@ async function gemini(question: string, selected: KnowledgeSource[]) {
 
 export async function answerQuestion(question: string): Promise<Answer> {
   const { selected, grounded } = retrieve(question);
+  if (/^(hi|hello|hey|hiya|good morning|good afternoon|good evening)[!.?\s]*$/i.test(question)) {
+    return { title: question, body: "I’m KnowledgeDesk. Ask me about the documents in this workspace, such as incident response, releases, onboarding, or support escalation.", citations: [], grounded: false, mode: "guardrail-refusal" };
+  }
+  if (!grounded) {
+    return { title: question, body: "I couldn’t find support for that in the workspace documents. Try asking about incident response, release reviews, client onboarding, or support escalation.", citations: [], grounded: false, mode: "guardrail-refusal" };
+  }
   const provider = (process.env.AI_PROVIDER ?? "demo").toLowerCase();
   if (provider === "demo") return demoAnswer(question, selected, grounded);
   try {
