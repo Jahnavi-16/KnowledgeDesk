@@ -28,11 +28,31 @@ const answer = {
   ],
 };
 
+type AnswerPayload = typeof answer & { grounded?: boolean; mode?: string };
+
 export default function Home() {
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState("security");
   const [question, setQuestion] = useState("");
   const [asked, setAsked] = useState(false);
+  const [liveAnswer, setLiveAnswer] = useState<AnswerPayload>(answer);
+  const [isAsking, setIsAsking] = useState(false);
+
+  async function askDesk() {
+    if (!question.trim() || isAsking) return;
+    setIsAsking(true);
+    setAsked(true);
+    try {
+      const response = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? "Unable to answer");
+      setLiveAnswer(payload);
+    } catch {
+      setLiveAnswer({ ...answer, title: question, body: "The demo retrieval service is unavailable. Please try again, or review the documents directly.", grounded: false });
+    } finally {
+      setIsAsking(false);
+    }
+  }
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -68,8 +88,8 @@ export default function Home() {
 
         <section className="ask-card" aria-label="Ask a question">
           <div className="ask-icon">✦</div>
-          <input value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => event.key === "Enter" && setAsked(true)} placeholder="Ask anything about your workspace..." aria-label="Question" />
-          <button onClick={() => setAsked(true)} disabled={!question.trim()}>Ask Desk <span>↗</span></button>
+          <input value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => event.key === "Enter" && askDesk()} placeholder="Ask anything about your workspace..." aria-label="Question" />
+          <button onClick={askDesk} disabled={!question.trim() || isAsking}>{isAsking ? "Searching…" : "Ask Desk"} <span>↗</span></button>
         </section>
 
         <div className="section-heading"><div><p className="eyebrow">YOUR KNOWLEDGE BASE</p><h2>Recent documents</h2></div><button className="secondary-button">＋ Add document</button></div>
@@ -79,7 +99,7 @@ export default function Home() {
         </section>
 
         <section className="workspace-grid" id="activity">
-          <div className="answer-card"><div className="answer-header"><div><p className="eyebrow">LATEST ANSWER</p><h2>{asked && question ? question : answer.title}</h2></div><span className="confidence">94% grounded</span></div><p className="answer-body">{answer.body}</p><div className="citation-list">{answer.citations.map((citation) => <div className="citation" key={citation.label}><span className="citation-badge">⌁</span><div><strong>{citation.label} <small>{citation.page}</small></strong><p>“{citation.excerpt}”</p></div><span className="citation-arrow">↗</span></div>)}</div><button className="text-button">Open answer in context <span>→</span></button></div>
+          <div className="answer-card"><div className="answer-header"><div><p className="eyebrow">LATEST ANSWER</p><h2>{asked ? liveAnswer.title : answer.title}</h2></div><span className="confidence">{liveAnswer.grounded === false ? "Review sources" : "94% grounded"}</span></div><p className="answer-body">{asked ? liveAnswer.body : answer.body}</p><div className="citation-list">{(asked ? liveAnswer.citations : answer.citations).map((citation) => <div className="citation" key={citation.label}><span className="citation-badge">⌁</span><div><strong>{citation.label} <small>{citation.page}</small></strong><p>“{citation.excerpt}”</p></div><span className="citation-arrow">↗</span></div>)}</div><button className="text-button">Open answer in context <span>→</span></button></div>
           <div className="activity-card"><div className="section-heading compact"><div><p className="eyebrow">ACTIVITY</p><h2>Workspace pulse</h2></div><button className="more-button" aria-label="More activity options">•••</button></div><div className="pulse-stat"><strong>86%</strong><span>of questions answered<br />with a source</span></div><div className="mini-chart" aria-label="Answer quality trend"><span style={{ height: "38%" }} /><span style={{ height: "48%" }} /><span style={{ height: "45%" }} /><span style={{ height: "62%" }} /><span style={{ height: "58%" }} /><span style={{ height: "78%" }} /><span style={{ height: "92%" }} /></div><div className="activity-row"><span className="status-dot green" /> 12 questions this week <strong>+28%</strong></div><div className="activity-row"><span className="status-dot orange" /> 3 documents need review <strong>→</strong></div></div>
         </section>
         <footer className="footer"><span>KnowledgeDesk prototype · Built for private, source-grounded answers</span><span>Last synced just now</span></footer>
