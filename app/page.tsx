@@ -52,6 +52,7 @@ export default function Home() {
   const [isAsking, setIsAsking] = useState(false);
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
   const [uploadMessage, setUploadMessage] = useState("");
+  const [duplicatePrompt, setDuplicatePrompt] = useState<{ file: File; id: string } | null>(null);
   const answerSectionRef = useRef<HTMLElement>(null);
   const contextPanelRef = useRef<HTMLDivElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
@@ -81,19 +82,20 @@ export default function Home() {
 
   const visibleCitations = asked ? liveAnswer.citations : answer.citations;
 
-  async function addDocument(file: File) {
+  async function addDocument(file: File, replaceId?: string) {
     const extension = file.name.split(".").pop()?.toUpperCase();
     if (!extension || !["PDF", "DOCX", "MD", "TXT"].includes(extension)) { setUploadMessage("Allowed files: PDF, DOCX, MD, or TXT."); return; }
     if (file.size > 10 * 1024 * 1024) { setUploadMessage("Files must be 10 MB or smaller."); return; }
     const persistentForm = new FormData();
     persistentForm.append("file", file);
+    if (replaceId) persistentForm.append("replaceId", replaceId);
     try {
       let response = await fetch("/api/documents", { method: "POST", body: persistentForm });
       if (response.status === 409) {
         const duplicate = await response.json() as { existing?: { id: string } };
-        if (!duplicate.existing?.id || !window.confirm(`${file.name} already exists. Update the existing document?`)) { setUploadMessage("Upload cancelled; the existing document was kept."); return; }
-        persistentForm.append("replaceId", duplicate.existing.id);
-        response = await fetch("/api/documents", { method: "POST", body: persistentForm });
+        if (!duplicate.existing?.id) { setUploadMessage("This document already exists."); return; }
+        setDuplicatePrompt({ file, id: duplicate.existing.id });
+        return;
       }
       if (response.ok) {
         const saved = await response.json() as StoredDocument;
@@ -165,6 +167,7 @@ export default function Home() {
         </section>
         <footer className="footer"><span>KnowledgeDesk prototype · Built for private, source-grounded answers</span><span>Last synced just now</span></footer>
       </section>
+      {duplicatePrompt && <div className="modal-backdrop" role="presentation"><section className="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="duplicate-title"><div className="modal-icon">↻</div><p className="eyebrow">DOCUMENT ALREADY EXISTS</p><h2 id="duplicate-title">Update this document?</h2><p><strong>{duplicatePrompt.file.name}</strong> is already in your workspace. Updating it replaces the existing file and refreshes its indexed content.</p><div className="modal-actions"><button className="secondary-button" onClick={() => { setDuplicatePrompt(null); setUploadMessage("Upload cancelled; the existing document was kept."); }}>Keep existing</button><button className="primary-button" onClick={() => { const pending = duplicatePrompt; setDuplicatePrompt(null); void addDocument(pending.file, pending.id); }}>Update document</button></div></section></div>}
     </main>
   );
 }
