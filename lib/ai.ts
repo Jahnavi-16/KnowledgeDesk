@@ -8,6 +8,7 @@ export type Answer = {
   grounded: boolean;
   mode: string;
   fallback?: boolean;
+  providerError?: string;
 };
 
 function redactSensitive(text: string) {
@@ -113,8 +114,10 @@ export async function answerQuestion(question: string): Promise<Answer> {
     const body = provider === "ollama" ? await ollama(question, selected) : provider === "gemini" ? await gemini(question, selected) : undefined;
     if (!body) return demoAnswer(question, selected, grounded);
     return { title: question, body, citations: citationData(selected, question), grounded, mode: `free-${provider}` };
-  } catch {
-    return { ...demoAnswer(question, selected, grounded), mode: "demo-fallback", fallback: true };
+  } catch (error) {
+    const providerError = error instanceof Error ? error.message : "Gemini request failed";
+    console.error("AI provider failed:", providerError);
+    return { ...demoAnswer(question, selected, grounded), mode: "demo-fallback", fallback: true, providerError };
   }
 }
 
