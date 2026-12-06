@@ -1,0 +1,72 @@
+import { retrieve, type KnowledgeSource } from "./knowledge";
+
+export type Answer = {
+  title: string;
+  body: string;
+  citations: { label: string; page: string; excerpt: string }[];
+  grounded: boolean;
+  mode: string;
+  fallback?: boolean;
+};
+
+function citationData(selected: KnowledgeSource[]) {
+  return selected.map(({ title, page, text }) => ({ label: title, page, excerpt: text }));
+}
+
+function demoAnswer(question: string, selected: KnowledgeSource[], grounded: boolean): Answer {
+  const isIncidentQuestion = /incident|production|outage|escalat|critical/i.test(question);
+  return {
+    title: question,
+    body: isIncidentQuestion
+      ? "Create an incident channel, assign an incident lead, and acknowledge the alert within 15 minutes. The lead coordinates mitigation, keeps stakeholders updated every 30 minutes, and schedules a written post-incident review within two business days."
+      : "The strongest matching guidance is shown below. Review the cited passages before acting, and ask a more specific question if you need a narrower answer.",
+    citations: citationData(selected), grounded, mode: "free-demo-retrieval",
+  };
+}
+
+function prompt(question: string, selected: KnowledgeSource[]) {
+  const context = selected.map((source) => `[${source.title}, ${source.page}] ${source.text}`).join("\n");
+  return `Answer the question using only the source context below. If the context does not support an answer, say you could not find that in the workspace. Keep the answer concise and do not invent policy.\n\nQuestion: ${question}\n\nSource context:\n${context}`;
+}
+
+async function ollama(question: string, selected: KnowledgeSource[]) {
+  const baseUrl = process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434";
+  const model = process.env.OLLAMA_MODEL ?? "llama3.2:3b";
+  const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api/chat`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ model, stream: false, messages: [{ role: "user", content: prompt(question, selected) }] }),
+  });
+  if (!response.ok) throw new Error(`Ollama returned ${response.status}`);
+  const data = await response.json() as { message?: { content?: string } };
+  if (!data.message?.content) throw new Error("Ollama returned no answer");
+  return data.message.content;
+}
+
+async function gemini(question: string, selected: KnowledgeSource[]) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("GEMINI_API_KEY is not configured");
+  const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt(question, selected) }] }], generationConfig: { temperature: 0.2 } }),
+  });
+  if (!response.ok) throw new Error(`Gemini returned ${response.status}`);
+  const data = await response.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  const text = data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("").trim();
+  if (!text) throw new Error("Gemini returned no answer");
+  return text;
+}
+
+export async function answerQuestion(question: string): Promise<Answer> {
+  const { selected, grounded } = retrieve(question);
+  const provider = (process.env.AI_PROVIDER ?? "demo").toLowerCase();
+  if (provider === "demo") return demoAnswer(question, selected, grounded);
+  try {
+    const body = provider === "ollama" ? await ollama(question, selected) : provider === "gemini" ? await gemini(question, selected) : undefined;
+    if (!body) return demoAnswer(question, selected, grounded);
+    return { title: question, body, citations: citationData(selected), grounded, mode: `free-${provider}` };
+  } catch {
+    return { ...demoAnswer(question, selected, grounded), mode: "demo-fallback", fallback: true };
+  }
+}
+
