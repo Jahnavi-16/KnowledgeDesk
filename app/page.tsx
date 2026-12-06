@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { uploadStorageKey, type StoredDocument } from "../lib/documents";
 
 type DocumentItem = {
@@ -104,9 +105,9 @@ export default function Home() {
         <div className="workspace-switcher"><span className="workspace-dot" /> Acme workspace <span className="chevron">⌄</span></div>
         <nav className="nav-list">
           <a className="nav-item active" href="#workspace"><span>⌂</span> Overview</a>
-          <a className="nav-item" href="/ask"><span>✦</span> Ask Desk</a>
-          <a className="nav-item" href="/documents"><span>▤</span> Documents <b>{documentList.length}</b></a>
-          <a className="nav-item" href="#activity"><span>◌</span> Activity</a>
+          <Link className="nav-item" href="/ask"><span>✦</span> Ask Desk</Link>
+          <Link className="nav-item" href="/documents"><span>▤</span> Documents <b>{documentList.length}</b></Link>
+          <Link className="nav-item" href="#activity"><span>◌</span> Activity</Link>
         </nav>
         <div className="sidebar-footer">
           <div className="usage-label"><span>Workspace storage</span><span>62%</span></div>
