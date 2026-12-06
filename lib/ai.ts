@@ -10,18 +10,29 @@ export type Answer = {
   fallback?: boolean;
 };
 
-function citationData(selected: KnowledgeSource[]) {
-  return selected.map(({ title, page, text }) => ({ label: title, page, excerpt: text }));
+function focusedExcerpt(text: string, question?: string) {
+  if (!question) return text;
+  const tokens = new Set(question.toLowerCase().match(/[a-z0-9]+/g) ?? []);
+  const sentences = text.split(/(?<=[.!?])\s+|\s+•\s+/).map((part) => part.trim()).filter(Boolean);
+  const matching = sentences.filter((sentence) => (sentence.toLowerCase().match(/[a-z0-9]+/g) ?? []).some((token) => tokens.has(token)));
+  return (matching.length ? matching.slice(0, 3).join(" ") : text).slice(0, 520);
+}
+
+function citationData(selected: KnowledgeSource[], question?: string) {
+  return selected.map(({ title, page, text }) => ({ label: title, page, excerpt: focusedExcerpt(text, question) }));
 }
 
 function demoAnswer(question: string, selected: KnowledgeSource[], grounded: boolean): Answer {
   const isIncidentQuestion = /incident|production|outage|escalat|critical/i.test(question);
+  const citations = citationData(selected, question);
   return {
     title: question,
     body: isIncidentQuestion
       ? "Create an incident channel, assign an incident lead, and acknowledge the alert within 15 minutes. The lead coordinates mitigation, keeps stakeholders updated every 30 minutes, and schedules a written post-incident review within two business days."
-      : "The strongest matching guidance is shown below. Review the cited passages before acting, and ask a more specific question if you need a narrower answer.",
-    citations: citationData(selected), grounded, mode: "free-demo-retrieval",
+      : selected.some((source) => source.page === "Uploaded file")
+        ? `Based on the uploaded document: ${citations[0]?.excerpt ?? "I found a matching passage in the uploaded document."}`
+        : "The strongest matching guidance is shown below. Review the cited passages before acting, and ask a more specific question if you need a narrower answer.",
+    citations, grounded, mode: "free-demo-retrieval",
   };
 }
 
@@ -86,7 +97,7 @@ export async function answerQuestion(question: string): Promise<Answer> {
   try {
     const body = provider === "ollama" ? await ollama(question, selected) : provider === "gemini" ? await gemini(question, selected) : undefined;
     if (!body) return demoAnswer(question, selected, grounded);
-    return { title: question, body, citations: citationData(selected), grounded, mode: `free-${provider}` };
+    return { title: question, body, citations: citationData(selected, question), grounded, mode: `free-${provider}` };
   } catch {
     return { ...demoAnswer(question, selected, grounded), mode: "demo-fallback", fallback: true };
   }
