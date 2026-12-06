@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { listPersistentDocuments, persistenceEnabled, savePersistentDocument, uploadPersistentFile } from "../../../lib/supabase";
 
+export const runtime = "nodejs";
+
 const allowed = new Set(["PDF", "DOCX", "MD", "TXT"]);
 
 export async function GET() {
@@ -20,8 +22,17 @@ export async function POST(request: Request) {
   const id = crypto.randomUUID();
   const title = file.name.replace(/\.[^/.]+$/, "");
   const storagePath = `${id}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
-  const content = type === "MD" || type === "TXT" ? (await file.text()).slice(0, 200_000) : "";
-  const preview = content.slice(0, 1200) || "Binary file stored securely. Text extraction for this format will be added when a free parser is enabled.";
+  let content = type === "MD" || type === "TXT" ? (await file.text()).slice(0, 200_000) : "";
+  if (type === "PDF") {
+    try {
+      const pdfParse = (await import("pdf-parse")).default;
+      const parsed = await pdfParse(Buffer.from(await file.arrayBuffer()));
+      content = parsed.text.slice(0, 200_000);
+    } catch {
+      return NextResponse.json({ error: "This PDF could not be read. Try exporting it as a text-based PDF." }, { status: 422 });
+    }
+  }
+  const preview = content.slice(0, 1200) || "Binary file stored securely. Text extraction is unavailable for this file.";
   try {
     await uploadPersistentFile(storagePath, file);
     await savePersistentDocument({ id, title, type: type as "PDF" | "DOCX" | "MD" | "TXT", size: file.size, preview, content, storagePath });
