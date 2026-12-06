@@ -5,6 +5,7 @@
 - [x] Polished workspace shell
 - [x] Document cards with search and filtering
 - [x] Cited answer surface and confidence state
+- [x] Free demo retrieval API with source-ranked responses
 - [x] Responsive layout and accessible labels
 - [x] Environment template and architecture notes
 
