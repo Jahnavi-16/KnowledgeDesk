@@ -69,7 +69,9 @@ export async function answerQuestion(question: string): Promise<Answer> {
     const persistent = await searchPersistentChunks(question);
     if (persistent.length) {
       const persistentSources: KnowledgeSource[] = persistent.map((chunk) => ({ id: chunk.document_id, title: chunk.document?.title ?? "Uploaded document", page: "Uploaded file", text: chunk.content }));
-      selected = [...persistentSources, ...selected].slice(0, 2);
+      // Prefer uploaded workspace content exclusively when it matches. This prevents
+      // unrelated seeded demo citations from appearing beside a resume answer.
+      selected = persistentSources;
       grounded = true;
     }
   } catch { /* local demo retrieval remains available when persistence is unavailable */ }
