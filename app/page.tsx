@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 type DocumentItem = {
   id: string;
@@ -39,6 +40,7 @@ type AnswerPayload = typeof answer & { grounded?: boolean; mode?: string };
 type Citation = AnswerPayload["citations"][number];
 
 export default function Home() {
+  const router = useRouter();
   const [documentList, setDocumentList] = useState(documents);
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState("security");
@@ -51,23 +53,9 @@ export default function Home() {
   const contextPanelRef = useRef<HTMLDivElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
-  async function askDesk() {
+  function askDesk() {
     if (!question.trim() || isAsking) return;
-    setIsAsking(true);
-    setAsked(true);
-    try {
-      const response = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error ?? "Unable to answer");
-      setLiveAnswer(payload);
-      setSelectedCitation(null);
-      requestAnimationFrame(() => answerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-    } catch {
-      setLiveAnswer({ ...answer, title: question, body: "The demo retrieval service is unavailable. Please try again, or review the documents directly.", grounded: false });
-      requestAnimationFrame(() => answerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-    } finally {
-      setIsAsking(false);
-    }
+    router.push(`/ask?q=${encodeURIComponent(question.trim())}`);
   }
 
   const filtered = useMemo(() => {
@@ -96,6 +84,7 @@ export default function Home() {
         <div className="workspace-switcher"><span className="workspace-dot" /> Acme workspace <span className="chevron">⌄</span></div>
         <nav className="nav-list">
           <a className="nav-item active" href="#workspace"><span>⌂</span> Overview</a>
+          <a className="nav-item" href="/ask"><span>✦</span> Ask Desk</a>
           <a className="nav-item" href="#documents"><span>▤</span> Documents <b>24</b></a>
           <a className="nav-item" href="#activity"><span>◌</span> Activity</a>
         </nav>
