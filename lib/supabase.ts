@@ -1,6 +1,6 @@
 import type { StoredDocument } from "./documents";
 
-export type PersistentChunk = { content: string; document_id: string; chunk_index: number; document?: { title?: string; file_type?: string } };
+export type PersistentChunk = { content: string; document_id: string; chunk_index: number; documents?: { title?: string; file_type?: string } };
 
 const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -13,10 +13,27 @@ async function supabaseFetch(path: string, init: RequestInit = {}) {
 }
 
 export async function listPersistentDocuments(): Promise<StoredDocument[]> {
-  const response = await supabaseFetch("/rest/v1/documents?select=id,title,file_type,file_size,preview,created_at&order=created_at.desc");
+  const response = await supabaseFetch("/rest/v1/documents?select=id,title,file_type,file_size,preview,storage_path,created_at&order=created_at.desc");
   if (!response.ok) throw new Error(`Document list failed (${response.status})`);
-  const rows = await response.json() as { id: string; title: string; file_type: StoredDocument["type"]; file_size: number; preview: string; created_at: string }[];
-  return rows.map((row) => ({ id: row.id, title: row.title, type: row.file_type, size: row.file_size, preview: row.preview, uploadedAt: row.created_at }));
+  const rows = await response.json() as { id: string; title: string; file_type: StoredDocument["type"]; file_size: number; preview: string; storage_path: string; created_at: string }[];
+  return rows.map((row) => ({ id: row.id, title: row.title, type: row.file_type, size: row.file_size, preview: row.preview, storagePath: row.storage_path, uploadedAt: row.created_at }));
+}
+
+export async function findPersistentDocument(title: string) {
+  const response = await supabaseFetch(`/rest/v1/documents?select=id,title,storage_path&title=eq.${encodeURIComponent(title)}&limit=1`);
+  if (!response.ok) throw new Error(`Duplicate check failed (${response.status})`);
+  const rows = await response.json() as { id: string; title: string; storage_path: string }[];
+  return rows[0] ?? null;
+}
+
+export async function deletePersistentDocument(id: string, storagePath?: string) {
+  const chunks = await supabaseFetch(`/rest/v1/document_chunks?document_id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!chunks.ok) throw new Error(`Chunk delete failed (${chunks.status})`);
+  const document = await supabaseFetch(`/rest/v1/documents?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!document.ok) throw new Error(`Document delete failed (${document.status})`);
+  if (storagePath) {
+    await supabaseFetch("/storage/v1/object/documents", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ prefixes: [storagePath] }) });
+  }
 }
 
 export async function searchPersistentChunks(question: string): Promise<PersistentChunk[]> {
