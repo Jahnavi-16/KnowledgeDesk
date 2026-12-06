@@ -88,7 +88,13 @@ export default function Home() {
     const persistentForm = new FormData();
     persistentForm.append("file", file);
     try {
-      const response = await fetch("/api/documents", { method: "POST", body: persistentForm });
+      let response = await fetch("/api/documents", { method: "POST", body: persistentForm });
+      if (response.status === 409) {
+        const duplicate = await response.json() as { existing?: { id: string } };
+        if (!duplicate.existing?.id || !window.confirm(`${file.name} already exists. Update the existing document?`)) { setUploadMessage("Upload cancelled; the existing document was kept."); return; }
+        persistentForm.append("replaceId", duplicate.existing.id);
+        response = await fetch("/api/documents", { method: "POST", body: persistentForm });
+      }
       if (response.ok) {
         const saved = await response.json() as StoredDocument;
         const newDocument: DocumentItem = { id: saved.id, title: saved.title, type: saved.type, pages: 1, updated: "Just now", topics: ["Uploaded"], color: "blue" };
