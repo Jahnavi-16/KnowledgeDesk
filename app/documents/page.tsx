@@ -24,6 +24,7 @@ export default function DocumentsPage() {
     }
     const selected = new URLSearchParams(window.location.search).get("selected");
     if (selected) setSelectedId(selected);
+    fetch("/api/documents").then((response) => response.ok ? response.json() : null).then((data: { documents?: StoredDocument[] } | null) => { if (data?.documents?.length) setUploads((current) => [...data.documents!, ...current]); }).catch(() => undefined);
   }, []);
   const allDocuments = useMemo(() => [...uploads, ...seeded], [uploads]);
   const selected = allDocuments.find((doc) => doc.id === selectedId) ?? allDocuments[0];
