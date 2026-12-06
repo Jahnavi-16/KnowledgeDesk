@@ -10,7 +10,14 @@ export type Answer = {
   fallback?: boolean;
 };
 
+function redactSensitive(text: string) {
+  return text.split(/\r?\n/).filter((line) => !/(?:@|\+?\d[\d\s().-]{7,}|linkedin\.com|github\.com)/i.test(line)).join(" ")
+    .replace(/\S+@\S+|https?:\/\/\S+|\+?\d[\d\s().-]{7,}/gi, "")
+    .replace(/\s{2,}/g, " ").trim();
+}
+
 function focusedExcerpt(text: string, question?: string) {
+  text = redactSensitive(text);
   if (!question) return text;
   const tokens = new Set(question.toLowerCase().match(/[a-z0-9]+/g) ?? []);
   const sentences = text.split(/(?<=[.!?])\s+|\s+•\s+/).map((part) => part.trim()).filter(Boolean);
@@ -45,7 +52,7 @@ function demoAnswer(question: string, selected: KnowledgeSource[], grounded: boo
 }
 
 function prompt(question: string, selected: KnowledgeSource[]) {
-  const context = selected.map((source) => `[${source.title}, ${source.page}] ${source.text}`).join("\n");
+  const context = selected.map((source) => `[${source.title}, ${source.page}] ${redactSensitive(source.text)}`).join("\n");
   return `Answer the question using only the source context below. If the context does not support an answer, say you could not find that in the workspace. Keep the answer concise and do not invent policy.\n\nQuestion: ${question}\n\nSource context:\n${context}`;
 }
 
