@@ -1,0 +1,90 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+type DocumentItem = {
+  id: string;
+  title: string;
+  type: "PDF" | "DOCX" | "MD";
+  pages: number;
+  updated: string;
+  topics: string[];
+  color: string;
+};
+
+const documents: DocumentItem[] = [
+  { id: "security", title: "Security handbook", type: "PDF", pages: 24, updated: "2h ago", topics: ["Access", "Incident response"], color: "coral" },
+  { id: "onboarding", title: "Client onboarding playbook", type: "DOCX", pages: 12, updated: "Yesterday", topics: ["Sales", "Delivery"], color: "mint" },
+  { id: "release", title: "Release checklist", type: "MD", pages: 8, updated: "3d ago", topics: ["Engineering", "Quality"], color: "blue" },
+  { id: "support", title: "Support escalation guide", type: "PDF", pages: 18, updated: "5d ago", topics: ["Support", "SLA"], color: "violet" },
+];
+
+const answer = {
+  title: "What is the escalation path for a production incident?",
+  body: "Create an incident channel, assign an incident lead, and acknowledge the alert within 15 minutes. The lead coordinates mitigation, keeps stakeholders updated every 30 minutes, and schedules a written post-incident review within two business days.",
+  citations: [
+    { label: "Security handbook", page: "p. 14", excerpt: "The incident lead owns coordination and stakeholder updates." },
+    { label: "Release checklist", page: "p. 6", excerpt: "Every production incident requires a documented follow-up." },
+  ],
+};
+
+export default function Home() {
+  const [query, setQuery] = useState("");
+  const [activeId, setActiveId] = useState("security");
+  const [question, setQuestion] = useState("");
+  const [asked, setAsked] = useState(false);
+
+  const filtered = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    if (!normalized) return documents;
+    return documents.filter((doc) => `${doc.title} ${doc.topics.join(" ")}`.toLowerCase().includes(normalized));
+  }, [query]);
+
+  return (
+    <main className="shell">
+      <aside className="sidebar" aria-label="Workspace navigation">
+        <div className="brand"><span className="brand-mark">K</span><span>KnowledgeDesk</span></div>
+        <div className="workspace-switcher"><span className="workspace-dot" /> Acme workspace <span className="chevron">⌄</span></div>
+        <nav className="nav-list">
+          <a className="nav-item active" href="#workspace"><span>⌂</span> Overview</a>
+          <a className="nav-item" href="#documents"><span>▤</span> Documents <b>24</b></a>
+          <a className="nav-item" href="#activity"><span>◌</span> Activity</a>
+        </nav>
+        <div className="sidebar-footer">
+          <div className="usage-label"><span>Workspace storage</span><span>62%</span></div>
+          <div className="usage-bar"><span /></div>
+          <p>18.4 GB of 30 GB used</p>
+          <div className="profile"><span className="avatar">JV</span><span><strong>Jahnavi V.</strong><small>Owner</small></span><span className="more">•••</span></div>
+        </div>
+      </aside>
+
+      <section className="content" id="workspace">
+        <header className="topbar"><div><p className="eyebrow">KNOWLEDGE WORKSPACE</p><h1>Good morning, Jahnavi.</h1></div><button className="icon-button" aria-label="Notifications">♢<span className="notification-dot" /></button></header>
+
+        <section className="hero-card">
+          <div><p className="eyebrow light">ASK YOUR KNOWLEDGE BASE</p><h2>Find the answer.<br /><em>Keep moving.</em></h2><p className="hero-copy">Search across your private documents and get concise answers with the exact sources to verify them.</p></div>
+          <div className="hero-orbit"><span className="orbit orbit-one" /><span className="orbit orbit-two" /><span className="orbit-core">✦</span><span className="orbit-label label-one">Cited</span><span className="orbit-label label-two">Private</span></div>
+        </section>
+
+        <section className="ask-card" aria-label="Ask a question">
+          <div className="ask-icon">✦</div>
+          <input value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => event.key === "Enter" && setAsked(true)} placeholder="Ask anything about your workspace..." aria-label="Question" />
+          <button onClick={() => setAsked(true)} disabled={!question.trim()}>Ask Desk <span>↗</span></button>
+        </section>
+
+        <div className="section-heading"><div><p className="eyebrow">YOUR KNOWLEDGE BASE</p><h2>Recent documents</h2></div><button className="secondary-button">＋ Add document</button></div>
+        <section className="document-grid" id="documents">
+          {filtered.map((doc) => <button key={doc.id} className={`document-card ${activeId === doc.id ? "selected" : ""}`} onClick={() => setActiveId(doc.id)}><div className={`document-icon ${doc.color}`}>{doc.type}</div><div className="document-info"><h3>{doc.title}</h3><p>{doc.pages} pages <span>·</span> Updated {doc.updated}</p><div className="topic-list">{doc.topics.map((topic) => <span key={topic}>{topic}</span>)}</div></div><span className="card-arrow">↗</span></button>)}
+          {!filtered.length && <div className="empty-state">No documents match “{query}”. Try a topic or title.</div>}
+        </section>
+
+        <section className="workspace-grid" id="activity">
+          <div className="answer-card"><div className="answer-header"><div><p className="eyebrow">LATEST ANSWER</p><h2>{asked && question ? question : answer.title}</h2></div><span className="confidence">94% grounded</span></div><p className="answer-body">{answer.body}</p><div className="citation-list">{answer.citations.map((citation) => <div className="citation" key={citation.label}><span className="citation-badge">⌁</span><div><strong>{citation.label} <small>{citation.page}</small></strong><p>“{citation.excerpt}”</p></div><span className="citation-arrow">↗</span></div>)}</div><button className="text-button">Open answer in context <span>→</span></button></div>
+          <div className="activity-card"><div className="section-heading compact"><div><p className="eyebrow">ACTIVITY</p><h2>Workspace pulse</h2></div><button className="more-button" aria-label="More activity options">•••</button></div><div className="pulse-stat"><strong>86%</strong><span>of questions answered<br />with a source</span></div><div className="mini-chart" aria-label="Answer quality trend"><span style={{ height: "38%" }} /><span style={{ height: "48%" }} /><span style={{ height: "45%" }} /><span style={{ height: "62%" }} /><span style={{ height: "58%" }} /><span style={{ height: "78%" }} /><span style={{ height: "92%" }} /></div><div className="activity-row"><span className="status-dot green" /> 12 questions this week <strong>+28%</strong></div><div className="activity-row"><span className="status-dot orange" /> 3 documents need review <strong>→</strong></div></div>
+        </section>
+        <footer className="footer"><span>KnowledgeDesk prototype · Built for private, source-grounded answers</span><span>Last synced just now</span></footer>
+      </section>
+    </main>
+  );
+}
+
