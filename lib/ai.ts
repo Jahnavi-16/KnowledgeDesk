@@ -58,6 +58,9 @@ async function gemini(question: string, selected: KnowledgeSource[]) {
 }
 
 export async function answerQuestion(question: string): Promise<Answer> {
+  if (/(what does (this app|the app|this|it|knowledgedesk|the system) do|what is (this app|the app|this|knowledgedesk)|how does (this app|knowledgedesk) work|what can you do)/i.test(question)) {
+    return { title: question, body: "KnowledgeDesk is a private workspace for asking questions about team documents. It retrieves matching passages, cites the source and page, and declines to invent an answer when the workspace has no supporting evidence.", citations: [], grounded: true, mode: "product-help" };
+  }
   const { selected, grounded } = retrieve(question);
   if (/^(hi|hello|hey|hiya|good morning|good afternoon|good evening)[!.?\s]*$/i.test(question)) {
     return { title: question, body: "I’m KnowledgeDesk. Ask me about the documents in this workspace, such as incident response, releases, onboarding, or support escalation.", citations: [], grounded: false, mode: "guardrail-refusal" };
