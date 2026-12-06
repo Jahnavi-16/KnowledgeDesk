@@ -1,6 +1,6 @@
 # KnowledgeDesk
 
-KnowledgeDesk is a source-grounded document Q&A workspace for small teams. This first slice is a polished, interaction-ready prototype: document filtering, workspace navigation, a cited answer surface, and a realistic activity view are implemented with local demo data.
+KnowledgeDesk is a source-grounded document Q&A workspace for small teams. This first slice is a polished, interaction-ready prototype with a real free demo retrieval route: document filtering, workspace navigation, cited answers, and a realistic activity view are implemented without paid APIs.
 
 ## Why this project
 
@@ -39,6 +39,7 @@ Next.js App Router
 
 - The prototype uses local demo data; it does not upload or persist documents yet.
 - The answer panel is a deterministic UI fixture, not a live model call.
+- The `/api/ask` route uses deterministic keyword retrieval in free demo mode; it is not an LLM or vector database yet.
 - Authentication, PostgreSQL, object storage, embeddings, and billing are roadmap items.
 
 ## Environment variables
