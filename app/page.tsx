@@ -84,7 +84,22 @@ export default function Home() {
     const extension = file.name.split(".").pop()?.toUpperCase();
     if (!extension || !["PDF", "DOCX", "MD", "TXT"].includes(extension)) { setUploadMessage("Allowed files: PDF, DOCX, MD, or TXT."); return; }
     if (file.size > 10 * 1024 * 1024) { setUploadMessage("Files must be 10 MB or smaller."); return; }
-    setUploadMessage(`${file.name} added to this session.`);
+    const persistentForm = new FormData();
+    persistentForm.append("file", file);
+    try {
+      const response = await fetch("/api/documents", { method: "POST", body: persistentForm });
+      if (response.ok) {
+        const saved = await response.json() as StoredDocument;
+        const newDocument: DocumentItem = { id: saved.id, title: saved.title, type: saved.type, pages: 1, updated: "Just now", topics: ["Uploaded"], color: "blue" };
+        setUploadMessage(`${file.name} saved to the workspace.`);
+        setDocumentList((current) => [newDocument, ...current]);
+        setActiveId(newDocument.id);
+        setSelectedCitation({ label: newDocument.title, page: "Uploaded file", excerpt: saved.preview });
+        requestAnimationFrame(() => answerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        return;
+      }
+    } catch { /* use the local demo fallback below */ }
+    setUploadMessage(`${file.name} added to this browser session. Add Supabase env vars for persistent storage.`);
     const type: DocumentItem["type"] = extension as DocumentItem["type"];
     const id = `upload-${Date.now()}`;
     const newDocument: DocumentItem = { id, title: file.name.replace(/\.[^/.]+$/, ""), type, pages: 1, updated: "Just now", topics: ["New upload"], color: "blue" };
