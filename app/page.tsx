@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 type DocumentItem = {
   id: string;
@@ -39,6 +39,7 @@ export default function Home() {
   const [liveAnswer, setLiveAnswer] = useState<AnswerPayload>(answer);
   const [isAsking, setIsAsking] = useState(false);
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
+  const answerSectionRef = useRef<HTMLElement>(null);
 
   async function askDesk() {
     if (!question.trim() || isAsking) return;
@@ -50,8 +51,10 @@ export default function Home() {
       if (!response.ok) throw new Error(payload.error ?? "Unable to answer");
       setLiveAnswer(payload);
       setSelectedCitation(null);
+      requestAnimationFrame(() => answerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch {
       setLiveAnswer({ ...answer, title: question, body: "The demo retrieval service is unavailable. Please try again, or review the documents directly.", grounded: false });
+      requestAnimationFrame(() => answerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } finally {
       setIsAsking(false);
     }
@@ -103,7 +106,7 @@ export default function Home() {
           {!filtered.length && <div className="empty-state">No documents match “{query}”. Try a topic or title.</div>}
         </section>
 
-        <section className="workspace-grid" id="activity">
+        <section className="workspace-grid" id="activity" ref={answerSectionRef}>
           <div className="answer-card"><div className="answer-header"><div><p className="eyebrow">LATEST ANSWER</p><h2>{asked ? liveAnswer.title : answer.title}</h2></div><span className="confidence">{liveAnswer.grounded === false ? "Review sources" : "94% grounded"}</span></div><p className="answer-body">{asked ? liveAnswer.body : answer.body}</p><div className="citation-list">{visibleCitations.map((citation) => <button className={`citation ${selectedCitation?.label === citation.label ? "citation-selected" : ""}`} key={`${citation.label}-${citation.page}`} onClick={() => setSelectedCitation(citation)} aria-pressed={selectedCitation?.label === citation.label}><span className="citation-badge">⌁</span><div><strong>{citation.label} <small>{citation.page}</small></strong><p>“{citation.excerpt}”</p></div><span className="citation-arrow">↗</span></button>)}</div>{selectedCitation && <div className="context-panel" role="status"><div><p className="eyebrow">SOURCE CONTEXT</p><strong>{selectedCitation.label} · {selectedCitation.page}</strong></div><p>{selectedCitation.excerpt}</p><button className="context-close" onClick={() => setSelectedCitation(null)}>Close</button></div>}<button className="text-button" onClick={() => setSelectedCitation(visibleCitations[0] ?? null)}>Open answer in context <span>→</span></button></div>
           <div className="activity-card"><div className="section-heading compact"><div><p className="eyebrow">ACTIVITY</p><h2>Workspace pulse</h2></div><button className="more-button" aria-label="More activity options">•••</button></div><div className="pulse-stat"><strong>86%</strong><span>of questions answered<br />with a source</span></div><div className="mini-chart" aria-label="Answer quality trend"><span style={{ height: "38%" }} /><span style={{ height: "48%" }} /><span style={{ height: "45%" }} /><span style={{ height: "62%" }} /><span style={{ height: "58%" }} /><span style={{ height: "78%" }} /><span style={{ height: "92%" }} /></div><div className="activity-row"><span className="status-dot green" /> 12 questions this week <strong>+28%</strong></div><div className="activity-row"><span className="status-dot orange" /> 3 documents need review <strong>→</strong></div></div>
         </section>
