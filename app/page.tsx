@@ -61,7 +61,8 @@ export default function Home() {
     if (!saved) return;
     try {
       const uploads = JSON.parse(saved) as StoredDocument[];
-      setDocumentList((current) => [...uploads.map((upload) => ({ id: upload.id, title: upload.title, type: upload.type, pages: 1, updated: "Just now", topics: ["Uploaded"], color: "blue" })), ...current]);
+      const uploadedItems = uploads.map((upload) => ({ id: upload.id, title: upload.title, type: upload.type, pages: 1, updated: "Just now", topics: ["Uploaded"], color: "blue" as const }));
+      setDocumentList((current) => [...uploadedItems, ...current].filter((doc, index, list) => list.findIndex((item) => item.title.toLowerCase() === doc.title.toLowerCase()) === index));
     } catch {
       window.localStorage.removeItem(uploadStorageKey);
     }
@@ -92,7 +93,7 @@ export default function Home() {
         const saved = await response.json() as StoredDocument;
         const newDocument: DocumentItem = { id: saved.id, title: saved.title, type: saved.type, pages: 1, updated: "Just now", topics: ["Uploaded"], color: "blue" };
         setUploadMessage(`${file.name} saved to the workspace.`);
-        setDocumentList((current) => [newDocument, ...current]);
+        setDocumentList((current) => [newDocument, ...current].filter((doc, index, list) => list.findIndex((item) => item.title.toLowerCase() === doc.title.toLowerCase()) === index));
         setActiveId(newDocument.id);
         setSelectedCitation({ label: newDocument.title, page: "Uploaded file", excerpt: saved.preview });
         requestAnimationFrame(() => answerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
