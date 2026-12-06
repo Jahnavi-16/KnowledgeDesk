@@ -1,6 +1,6 @@
 # KnowledgeDesk
 
-KnowledgeDesk is a source-grounded document Q&A workspace for small teams. This first slice is a polished, interaction-ready prototype with a real free demo retrieval route: document filtering, workspace navigation, cited answers, and a realistic activity view are implemented without paid APIs.
+KnowledgeDesk is a source-grounded document Q&A workspace for small teams. This first slice includes document filtering, workspace navigation, cited answers, and a provider adapter that works in a no-key demo mode, with optional free local or free-tier model support.
 
 ## Why this project
 
@@ -14,6 +14,18 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
+
+## Free AI modes
+
+The default `AI_PROVIDER=demo` mode needs no account, API key, or model download. To use a real model, copy `.env.example` to `.env.local` and choose one:
+
+| Provider | Cost | Setup |
+| --- | --- | --- |
+| `demo` | Free | Works immediately with seeded, source-grounded answers |
+| `ollama` | Free/local | Install Ollama, run `ollama run llama3.2:3b`, then set `AI_PROVIDER=ollama` |
+| `gemini` | Free tier | Create a Gemini API key, set `GEMINI_API_KEY`, and set `AI_PROVIDER=gemini` |
+
+The API retrieves local source passages first and sends only those passages to the selected model. If a model is unavailable, it falls back to the deterministic demo answer.
 
 ## Planned architecture
 
@@ -38,11 +50,11 @@ Next.js App Router
 ## Current limitations
 
 - The prototype uses local demo data; it does not upload or persist documents yet.
-- The answer panel is a deterministic UI fixture, not a live model call.
-- The `/api/ask` route uses deterministic keyword retrieval in free demo mode; it is not an LLM or vector database yet.
+- The seeded demo corpus is local and intentionally small; production ingestion and vector search are roadmap items.
+- Ollama is local-only, so it is not reachable from a hosted deployment without a separately hosted model endpoint.
+- Gemini usage depends on the provider's free-tier quotas and model availability.
 - Authentication, PostgreSQL, object storage, embeddings, and billing are roadmap items.
 
 ## Environment variables
 
 Copy `.env.example` to `.env.local` when implementing the production integrations. Never commit real keys.
-
