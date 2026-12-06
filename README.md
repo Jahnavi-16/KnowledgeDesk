@@ -38,6 +38,10 @@ Next.js App Router
   └─ Embeddings + LLM provider: retrieval and answer generation
 ```
 
+## Free persistent document storage
+
+The app still runs without credentials and keeps uploads in browser storage. For persistence across devices, create a free Supabase project, run [`supabase/schema.sql`](supabase/schema.sql) in its SQL Editor, then add `SUPABASE_URL` and the server-only `SUPABASE_SERVICE_ROLE_KEY` to Vercel and `.env.local`. Uploads are stored in a private bucket; Markdown and text files are chunked and indexed for grounded answers. PDF/DOCX files are stored securely and shown with a preview.
+
 ## Planned production features
 
 - Authenticated workspaces with owner/member roles
@@ -49,8 +53,7 @@ Next.js App Router
 
 ## Current limitations
 
-- The prototype uses local demo data; it does not upload or persist documents yet.
-- The seeded demo corpus is local and intentionally small; production ingestion and vector search are roadmap items.
+- PDF/DOCX text extraction and vector embeddings are not enabled yet; those files are stored and visible, while MD/TXT files are indexed with free Postgres full-text search.
 - Ollama is local-only, so it is not reachable from a hosted deployment without a separately hosted model endpoint.
 - Gemini usage depends on the provider's free-tier quotas and model availability.
 - Authentication, PostgreSQL, object storage, embeddings, and billing are roadmap items.
@@ -58,3 +61,4 @@ Next.js App Router
 ## Environment variables
 
 Copy `.env.example` to `.env.local` when implementing the production integrations. Never commit real keys.
+
