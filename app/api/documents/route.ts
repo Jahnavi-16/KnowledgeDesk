@@ -8,7 +8,7 @@ const allowed = new Set(["PDF", "DOCX", "MD", "TXT"]);
 export async function GET() {
   if (!persistenceEnabled) return NextResponse.json({ documents: [], configured: false });
   try { return NextResponse.json({ documents: await listPersistentDocuments(), configured: true }); }
-  catch { return NextResponse.json({ error: "Could not load persisted documents." }, { status: 502 }); }
+  catch (error) { return NextResponse.json({ error: "Could not load persisted documents.", detail: error instanceof Error ? error.message : "Supabase request failed" }, { status: 502 }); }
 }
 
 export async function POST(request: Request) {
