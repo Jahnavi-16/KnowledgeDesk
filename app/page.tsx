@@ -19,6 +19,13 @@ const documents: DocumentItem[] = [
   { id: "support", title: "Support escalation guide", type: "PDF", pages: 18, updated: "5d ago", topics: ["Support", "SLA"], color: "violet" },
 ];
 
+const documentContext: Record<string, { label: string; page: string; excerpt: string }> = {
+  security: { label: "Security handbook", page: "p. 14", excerpt: "The incident lead owns coordination, creates an incident channel, and sends stakeholder updates every 30 minutes." },
+  release: { label: "Release checklist", page: "p. 6", excerpt: "Every production incident requires a documented follow-up and a written post-incident review within two business days." },
+  onboarding: { label: "Client onboarding playbook", page: "p. 4", excerpt: "The delivery lead confirms scope, success criteria, and the communication channel before implementation begins." },
+  support: { label: "Support escalation guide", page: "p. 9", excerpt: "Critical customer issues are acknowledged within 15 minutes and escalated to the on-call engineer when impact is confirmed." },
+};
+
 const answer = {
   title: "What is the escalation path for a production incident?",
   body: "Create an incident channel, assign an incident lead, and acknowledge the alert within 15 minutes. The lead coordinates mitigation, keeps stakeholders updated every 30 minutes, and schedules a written post-incident review within two business days.",
@@ -102,7 +109,7 @@ export default function Home() {
 
         <div className="section-heading"><div><p className="eyebrow">YOUR KNOWLEDGE BASE</p><h2>Recent documents</h2></div><button className="secondary-button">＋ Add document</button></div>
         <section className="document-grid" id="documents">
-          {filtered.map((doc) => <button key={doc.id} className={`document-card ${activeId === doc.id ? "selected" : ""}`} onClick={() => setActiveId(doc.id)}><div className={`document-icon ${doc.color}`}>{doc.type}</div><div className="document-info"><h3>{doc.title}</h3><p>{doc.pages} pages <span>·</span> Updated {doc.updated}</p><div className="topic-list">{doc.topics.map((topic) => <span key={topic}>{topic}</span>)}</div></div><span className="card-arrow">↗</span></button>)}
+          {filtered.map((doc) => <button key={doc.id} className={`document-card ${activeId === doc.id ? "selected" : ""}`} onClick={() => { setActiveId(doc.id); setSelectedCitation(documentContext[doc.id]); requestAnimationFrame(() => answerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} aria-label={`Open ${doc.title}`}><div className={`document-icon ${doc.color}`}>{doc.type}</div><div className="document-info"><h3>{doc.title}</h3><p>{doc.pages} pages <span>·</span> Updated {doc.updated}</p><div className="topic-list">{doc.topics.map((topic) => <span key={topic}>{topic}</span>)}</div></div><span className="card-arrow">↗</span></button>)}
           {!filtered.length && <div className="empty-state">No documents match “{query}”. Try a topic or title.</div>}
         </section>
 
