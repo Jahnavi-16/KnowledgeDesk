@@ -23,9 +23,9 @@ Browser
   │     └── original private files
   │
   └── Retrieval provider
-        ├── embeddings + hybrid search
-        └── model response with source IDs
+        ├── keyword retrieval over the demo corpus
+        ├── optional Ollama or Gemini generation
+        └── model response with source IDs and safe fallback
 ```
 
 The model never receives an entire workspace. Retrieval scopes chunks by workspace and document permissions, and the answer contract requires citations or a safe “I couldn’t find that” response.
-
