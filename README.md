@@ -40,7 +40,7 @@ Next.js App Router
 
 ## Free persistent document storage
 
-The app still runs without credentials and keeps uploads in browser storage. For persistence across devices, create a free Supabase project, run [`supabase/schema.sql`](supabase/schema.sql) in its SQL Editor, then add `SUPABASE_URL` and the server-only `SUPABASE_SERVICE_ROLE_KEY` to Vercel and `.env.local`. Uploads are stored in a private bucket; Markdown and text files are chunked and indexed for grounded answers. PDF/DOCX files are stored securely and shown with a preview.
+The app still runs without credentials and keeps uploads in browser storage. For persistence across devices, create a free Supabase project, run [`supabase/schema.sql`](supabase/schema.sql) in its SQL Editor, then add `SUPABASE_URL` and the server-only `SUPABASE_SERVICE_ROLE_KEY` to Vercel and `.env.local`. Uploads are stored in a private bucket; Markdown, text, and text-based PDF files are chunked and indexed for grounded answers.
 
 ## Planned production features
 
@@ -53,7 +53,7 @@ The app still runs without credentials and keeps uploads in browser storage. For
 
 ## Current limitations
 
-- PDF/DOCX text extraction and vector embeddings are not enabled yet; those files are stored and visible, while MD/TXT files are indexed with free Postgres full-text search.
+- DOCX text extraction and vector embeddings are not enabled yet; DOCX files are stored and visible, while MD/TXT/PDF files are indexed with free Postgres full-text search.
 - Ollama is local-only, so it is not reachable from a hosted deployment without a separately hosted model endpoint.
 - Gemini usage depends on the provider's free-tier quotas and model availability.
 - Authentication, PostgreSQL, object storage, embeddings, and billing are roadmap items.
