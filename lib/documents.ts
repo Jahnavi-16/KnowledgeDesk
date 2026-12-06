@@ -5,6 +5,7 @@ export type StoredDocument = {
   size: number;
   uploadedAt: string;
   preview: string;
+  storagePath?: string;
 };
 
 export const uploadStorageKey = "knowledgedesk.uploads";
