@@ -1,0 +1,31 @@
+import { NextResponse } from "next/server";
+import { listPersistentDocuments, persistenceEnabled, savePersistentDocument, uploadPersistentFile } from "../../../lib/supabase";
+
+const allowed = new Set(["PDF", "DOCX", "MD", "TXT"]);
+
+export async function GET() {
+  if (!persistenceEnabled) return NextResponse.json({ documents: [], configured: false });
+  try { return NextResponse.json({ documents: await listPersistentDocuments(), configured: true }); }
+  catch { return NextResponse.json({ error: "Could not load persisted documents." }, { status: 502 }); }
+}
+
+export async function POST(request: Request) {
+  if (!persistenceEnabled) return NextResponse.json({ error: "Persistent storage is not configured yet.", configured: false }, { status: 503 });
+  const form = await request.formData();
+  const file = form.get("file");
+  if (!(file instanceof File)) return NextResponse.json({ error: "Attach a file." }, { status: 400 });
+  const type = file.name.split(".").pop()?.toUpperCase() ?? "";
+  if (!allowed.has(type)) return NextResponse.json({ error: "Allowed files: PDF, DOCX, MD, or TXT." }, { status: 400 });
+  if (file.size > 10 * 1024 * 1024) return NextResponse.json({ error: "Files must be 10 MB or smaller." }, { status: 400 });
+  const id = crypto.randomUUID();
+  const title = file.name.replace(/\.[^/.]+$/, "");
+  const storagePath = `${id}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
+  const content = type === "MD" || type === "TXT" ? (await file.text()).slice(0, 200_000) : "";
+  const preview = content.slice(0, 1200) || "Binary file stored securely. Text extraction for this format will be added when a free parser is enabled.";
+  try {
+    await uploadPersistentFile(storagePath, file);
+    await savePersistentDocument({ id, title, type: type as "PDF" | "DOCX" | "MD" | "TXT", size: file.size, preview, content, storagePath });
+    return NextResponse.json({ id, title, type, size: file.size, preview, uploadedAt: new Date().toISOString(), persisted: true }, { status: 201 });
+  } catch { return NextResponse.json({ error: "The file could not be persisted. Check the Supabase setup." }, { status: 502 }); }
+}
+
