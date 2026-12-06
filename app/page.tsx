@@ -39,6 +39,7 @@ type AnswerPayload = typeof answer & { grounded?: boolean; mode?: string };
 type Citation = AnswerPayload["citations"][number];
 
 export default function Home() {
+  const [documentList, setDocumentList] = useState(documents);
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState("security");
   const [question, setQuestion] = useState("");
@@ -47,6 +48,7 @@ export default function Home() {
   const [isAsking, setIsAsking] = useState(false);
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
   const answerSectionRef = useRef<HTMLElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
 
   async function askDesk() {
     if (!question.trim() || isAsking) return;
@@ -69,11 +71,22 @@ export default function Home() {
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    if (!normalized) return documents;
-    return documents.filter((doc) => `${doc.title} ${doc.topics.join(" ")}`.toLowerCase().includes(normalized));
-  }, [query]);
+    if (!normalized) return documentList;
+    return documentList.filter((doc) => `${doc.title} ${doc.topics.join(" ")}`.toLowerCase().includes(normalized));
+  }, [query, documentList]);
 
   const visibleCitations = asked ? liveAnswer.citations : answer.citations;
+
+  function addDocument(file: File) {
+    const extension = file.name.split(".").pop()?.toUpperCase();
+    const type: DocumentItem["type"] = extension === "PDF" ? "PDF" : extension === "DOCX" ? "DOCX" : "MD";
+    const id = `upload-${Date.now()}`;
+    const newDocument: DocumentItem = { id, title: file.name.replace(/\.[^/.]+$/, ""), type, pages: 1, updated: "Just now", topics: ["New upload"], color: "blue" };
+    setDocumentList((current) => [newDocument, ...current]);
+    setActiveId(id);
+    setSelectedCitation({ label: newDocument.title, page: "New upload", excerpt: "This file was added to the local prototype. Persistent ingestion and indexing will be connected in the production data phase." });
+    requestAnimationFrame(() => answerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
 
   return (
     <main className="shell">
@@ -107,7 +120,7 @@ export default function Home() {
           <button onClick={askDesk} disabled={!question.trim() || isAsking}>{isAsking ? "Searching…" : "Ask Desk"} <span>↗</span></button>
         </section>
 
-        <div className="section-heading"><div><p className="eyebrow">YOUR KNOWLEDGE BASE</p><h2>Recent documents</h2></div><button className="secondary-button">＋ Add document</button></div>
+        <div className="section-heading"><div><p className="eyebrow">YOUR KNOWLEDGE BASE</p><h2>Recent documents</h2></div><input ref={uploadInputRef} type="file" accept=".pdf,.docx,.md,.txt" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) addDocument(file); event.target.value = ""; }} /><button className="secondary-button" onClick={() => uploadInputRef.current?.click()}>＋ Add document</button></div>
         <section className="document-grid" id="documents">
           {filtered.map((doc) => <button key={doc.id} className={`document-card ${activeId === doc.id ? "selected" : ""}`} onClick={() => { setActiveId(doc.id); setSelectedCitation(documentContext[doc.id]); requestAnimationFrame(() => answerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} aria-label={`Open ${doc.title}`}><div className={`document-icon ${doc.color}`}>{doc.type}</div><div className="document-info"><h3>{doc.title}</h3><p>{doc.pages} pages <span>·</span> Updated {doc.updated}</p><div className="topic-list">{doc.topics.map((topic) => <span key={topic}>{topic}</span>)}</div></div><span className="card-arrow">↗</span></button>)}
           {!filtered.length && <div className="empty-state">No documents match “{query}”. Try a topic or title.</div>}
