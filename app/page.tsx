@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { uploadStorageKey, type StoredDocument } from "../lib/documents";
 
 type DocumentItem = {
   id: string;
   title: string;
-  type: "PDF" | "DOCX" | "MD";
+  type: "PDF" | "DOCX" | "MD" | "TXT";
   pages: number;
   updated: string;
   topics: string[];
@@ -49,9 +50,21 @@ export default function Home() {
   const [liveAnswer, setLiveAnswer] = useState<AnswerPayload>(answer);
   const [isAsking, setIsAsking] = useState(false);
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
+  const [uploadMessage, setUploadMessage] = useState("");
   const answerSectionRef = useRef<HTMLElement>(null);
   const contextPanelRef = useRef<HTMLDivElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem(uploadStorageKey);
+    if (!saved) return;
+    try {
+      const uploads = JSON.parse(saved) as StoredDocument[];
+      setDocumentList((current) => [...uploads.map((upload) => ({ id: upload.id, title: upload.title, type: upload.type, pages: 1, updated: "Just now", topics: ["Uploaded"], color: "blue" })), ...current]);
+    } catch {
+      window.localStorage.removeItem(uploadStorageKey);
+    }
+  }, []);
 
   function askDesk() {
     if (!question.trim() || isAsking) return;
@@ -66,11 +79,18 @@ export default function Home() {
 
   const visibleCitations = asked ? liveAnswer.citations : answer.citations;
 
-  function addDocument(file: File) {
+  async function addDocument(file: File) {
     const extension = file.name.split(".").pop()?.toUpperCase();
-    const type: DocumentItem["type"] = extension === "PDF" ? "PDF" : extension === "DOCX" ? "DOCX" : "MD";
+    if (!extension || !["PDF", "DOCX", "MD", "TXT"].includes(extension)) { setUploadMessage("Allowed files: PDF, DOCX, MD, or TXT."); return; }
+    if (file.size > 10 * 1024 * 1024) { setUploadMessage("Files must be 10 MB or smaller."); return; }
+    setUploadMessage(`${file.name} added to this session.`);
+    const type: DocumentItem["type"] = extension as DocumentItem["type"];
     const id = `upload-${Date.now()}`;
     const newDocument: DocumentItem = { id, title: file.name.replace(/\.[^/.]+$/, ""), type, pages: 1, updated: "Just now", topics: ["New upload"], color: "blue" };
+    const preview = type === "MD" || type === "TXT" ? (await file.text()).slice(0, 1200) : "Binary file uploaded. Preview extraction will be added with document ingestion.";
+    const uploaded: StoredDocument = { id, title: newDocument.title, type, size: file.size, uploadedAt: new Date().toISOString(), preview };
+    const currentUploads = JSON.parse(window.localStorage.getItem(uploadStorageKey) ?? "[]") as StoredDocument[];
+    window.localStorage.setItem(uploadStorageKey, JSON.stringify([uploaded, ...currentUploads]));
     setDocumentList((current) => [newDocument, ...current]);
     setActiveId(id);
     setSelectedCitation({ label: newDocument.title, page: "New upload", excerpt: "This file was added to the local prototype. Persistent ingestion and indexing will be connected in the production data phase." });
@@ -85,7 +105,7 @@ export default function Home() {
         <nav className="nav-list">
           <a className="nav-item active" href="#workspace"><span>⌂</span> Overview</a>
           <a className="nav-item" href="/ask"><span>✦</span> Ask Desk</a>
-          <a className="nav-item" href="#documents"><span>▤</span> Documents <b>24</b></a>
+          <a className="nav-item" href="/documents"><span>▤</span> Documents <b>{documentList.length}</b></a>
           <a className="nav-item" href="#activity"><span>◌</span> Activity</a>
         </nav>
         <div className="sidebar-footer">
@@ -110,15 +130,15 @@ export default function Home() {
           <button onClick={askDesk} disabled={!question.trim() || isAsking}>{isAsking ? "Searching…" : "Ask Desk"} <span>↗</span></button>
         </section>
 
-        <div className="section-heading"><div><p className="eyebrow">YOUR KNOWLEDGE BASE</p><h2>Recent documents</h2></div><input ref={uploadInputRef} type="file" accept=".pdf,.docx,.md,.txt" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) addDocument(file); event.target.value = ""; }} /><button className="secondary-button" onClick={() => uploadInputRef.current?.click()}>＋ Add document</button></div>
+        <div className="section-heading"><div><p className="eyebrow">YOUR KNOWLEDGE BASE</p><h2>Recent documents</h2></div><input ref={uploadInputRef} type="file" accept=".pdf,.docx,.md,.txt" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void addDocument(file); event.target.value = ""; }} /><div className="upload-actions"><button className="secondary-button" onClick={() => uploadInputRef.current?.click()}>＋ Add document</button>{uploadMessage && <span className="upload-message" role="status">{uploadMessage}</span>}</div></div>
         <section className="document-grid" id="documents">
-          {filtered.map((doc) => <button key={doc.id} className={`document-card ${activeId === doc.id ? "selected" : ""}`} onClick={() => { setActiveId(doc.id); setSelectedCitation(documentContext[doc.id]); requestAnimationFrame(() => answerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} aria-label={`Open ${doc.title}`}><div className={`document-icon ${doc.color}`}>{doc.type}</div><div className="document-info"><h3>{doc.title}</h3><p>{doc.pages} pages <span>·</span> Updated {doc.updated}</p><div className="topic-list">{doc.topics.map((topic) => <span key={topic}>{topic}</span>)}</div></div><span className="card-arrow">↗</span></button>)}
+          {filtered.map((doc) => <button key={doc.id} className={`document-card ${activeId === doc.id ? "selected" : ""}`} onClick={() => { if (!documentContext[doc.id]) { router.push(`/documents?selected=${encodeURIComponent(doc.id)}`); return; } setActiveId(doc.id); setSelectedCitation(documentContext[doc.id]); requestAnimationFrame(() => answerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} aria-label={`Open ${doc.title}`}><div className={`document-icon ${doc.color}`}>{doc.type}</div><div className="document-info"><h3>{doc.title}</h3><p>{doc.pages} pages <span>·</span> Updated {doc.updated}</p><div className="topic-list">{doc.topics.map((topic) => <span key={topic}>{topic}</span>)}</div></div><span className="card-arrow">↗</span></button>)}
           {!filtered.length && <div className="empty-state">No documents match “{query}”. Try a topic or title.</div>}
         </section>
 
         <section className="workspace-grid" id="activity" ref={answerSectionRef}>
           <div className="answer-card"><div className="answer-header"><div><p className="eyebrow">LATEST ANSWER</p><h2>{asked ? liveAnswer.title : answer.title}</h2></div><span className="confidence">{liveAnswer.grounded === false ? "Review sources" : "94% grounded"}</span></div><p className="answer-body">{asked ? liveAnswer.body : answer.body}</p><div className="citation-list">{visibleCitations.map((citation) => <button className={`citation ${selectedCitation?.label === citation.label ? "citation-selected" : ""}`} key={`${citation.label}-${citation.page}`} onClick={() => setSelectedCitation(citation)} aria-pressed={selectedCitation?.label === citation.label}><span className="citation-badge">⌁</span><div><strong>{citation.label} <small>{citation.page}</small></strong><p>“{citation.excerpt}”</p></div><span className="citation-arrow">↗</span></button>)}</div>{selectedCitation && <div className="context-panel" ref={contextPanelRef} tabIndex={-1} role="status"><div><p className="eyebrow">SOURCE CONTEXT</p><strong>{selectedCitation.label} · {selectedCitation.page}</strong></div><p>{selectedCitation.excerpt}</p><button className="context-close" onClick={() => setSelectedCitation(null)}>Close</button></div>}<button className="text-button" onClick={() => { if (!selectedCitation) setSelectedCitation(visibleCitations[0] ?? null); requestAnimationFrame(() => { contextPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); contextPanelRef.current?.focus(); }); }}>Open answer in context <span>→</span></button></div>
-          <div className="activity-card"><div className="section-heading compact"><div><p className="eyebrow">ACTIVITY</p><h2>Workspace pulse</h2></div><button className="more-button" aria-label="More activity options">•••</button></div><div className="pulse-stat"><strong>86%</strong><span>of questions answered<br />with a source</span></div><div className="mini-chart" aria-label="Answer quality trend"><span style={{ height: "38%" }} /><span style={{ height: "48%" }} /><span style={{ height: "45%" }} /><span style={{ height: "62%" }} /><span style={{ height: "58%" }} /><span style={{ height: "78%" }} /><span style={{ height: "92%" }} /></div><div className="activity-row"><span className="status-dot green" /> 12 questions this week <strong>+28%</strong></div><div className="activity-row"><span className="status-dot orange" /> 3 documents need review <strong>→</strong></div></div>
+          <div className="activity-card"><div className="section-heading compact"><div><p className="eyebrow">ACTIVITY</p><h2>Workspace pulse</h2></div></div><div className="pulse-stat"><strong>86%</strong><span>of questions answered<br />with a source</span></div><div className="mini-chart" aria-label="Answer quality trend"><span style={{ height: "38%" }} /><span style={{ height: "48%" }} /><span style={{ height: "45%" }} /><span style={{ height: "62%" }} /><span style={{ height: "58%" }} /><span style={{ height: "78%" }} /><span style={{ height: "92%" }} /></div><div className="activity-row"><span className="status-dot green" /> 12 questions this week <strong>+28%</strong></div></div>
         </section>
         <footer className="footer"><span>KnowledgeDesk prototype · Built for private, source-grounded answers</span><span>Last synced just now</span></footer>
       </section>
